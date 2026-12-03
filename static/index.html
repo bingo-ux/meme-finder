@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>梗图助手</title>
+  <meta name="description" content="说出心情或场景，找到对味的互联网梗图。" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="brand">
+        <span class="stamp" aria-hidden="true">MEME</span>
+        <h1>梗图助手</h1>
+      </div>
+      <p class="tagline">说出心情或场景，找到对味的那张图。</p>
+      <p id="status" class="status" hidden></p>
+    </header>
+
+    <form id="search-form" class="search" autocomplete="off">
+      <label class="sr-only" for="prompt">心情或场景</label>
+      <div class="search-box">
+        <textarea
+          id="prompt"
+          name="prompt"
+          rows="2"
+          maxlength="200"
+          placeholder="例如：周一上班，生无可恋……"
+          required
+        ></textarea>
+        <button type="submit" id="submit-btn">找梗图</button>
+      </div>
+      <div class="examples" aria-label="试试这些">
+        <button type="button" class="chip" data-prompt="周一上班，生无可恋">周一上班，生无可恋</button>
+        <button type="button" class="chip" data-prompt="被夸奖后的心花怒放">被夸奖后心花怒放</button>
+        <button type="button" class="chip" data-prompt="社死现场，想找个地缝钻进去">社死，想钻地缝</button>
+        <button type="button" class="chip" data-prompt="that feeling when the weekend is over">weekend is over</button>
+        <button type="button" class="chip" data-prompt="今天也要加油鸭">今天也要加油鸭</button>
+        <button type="button" class="chip" data-prompt="deadline 将至，开始摸鱼">deadline 将至，开始摸鱼</button>
+      </div>
+    </form>
+
+    <section id="meta" class="meta" hidden></section>
+    <p id="error" class="banner error" hidden></p>
+    <p id="empty" class="banner" hidden></p>
+
+    <section id="grid" class="grid" aria-live="polite"></section>
+
+    <footer class="foot">
+      <p>图片来自 <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a>，请遵守其使用条款。Powered by GIPHY.</p>
+      <p class="muted">本地运行的小工具，不会保存你的搜索记录。</p>
+    </footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
