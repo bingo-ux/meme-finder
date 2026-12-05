@@ -2,12 +2,65 @@ const form = document.getElementById("search-form");
 const promptEl = document.getElementById("prompt");
 const submitBtn = document.getElementById("submit-btn");
 const statusEl = document.getElementById("status");
+const notesEl = document.getElementById("status-notes");
+const sourceListEl = document.getElementById("source-list");
 const metaEl = document.getElementById("meta");
 const errorEl = document.getElementById("error");
 const emptyEl = document.getElementById("empty");
 const gridEl = document.getElementById("grid");
 
-let health = { giphy_configured: false, llm_configured: false };
+let health = { giphy_configured: false, llm_configured: false, sources: [] };
+
+function renderStatus(healthData) {
+  const sources = healthData.sources || [];
+  const ready = sources.filter((source) => source.available).map((source) => source.label);
+  statusEl.hidden = false;
+  statusEl.classList.remove("warn");
+  let text = ready.length ? `当前可搜：${ready.join("、")}。` : "当前没有可用图源。";
+  if (healthData.llm_configured) {
+    text += ` 关键词增强已开启（${healthData.llm_model}）。`;
+  } else {
+    text += " 未配置大模型时，会用内置词典生成搜索词。";
+  }
+  statusEl.textContent = text;
+  if (!ready.length) statusEl.classList.add("warn");
+}
+
+function renderSourceOptions(sources) {
+  sourceListEl.innerHTML = "";
+  const notes = [];
+  for (const source of sources) {
+    const label = document.createElement("label");
+    label.className = "source-option" + (source.available ? "" : " disabled");
+    const row = document.createElement("span");
+    row.className = "source-name";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = "sources";
+    input.value = source.id;
+    input.checked = !!source.available;
+    input.disabled = !source.available;
+    row.appendChild(input);
+    row.append(" " + source.label);
+    label.appendChild(row);
+    const hint = !source.available ? source.reason : source.note;
+    if (hint) {
+      const reason = document.createElement("span");
+      reason.className = "reason";
+      reason.textContent = hint;
+      label.appendChild(reason);
+    }
+    if (!source.available && source.needs_config && source.reason) notes.push(source.reason);
+    sourceListEl.appendChild(label);
+  }
+  if (notes.length) {
+    notesEl.hidden = false;
+    notesEl.innerHTML = notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("");
+  } else {
+    notesEl.hidden = true;
+    notesEl.innerHTML = "";
+  }
+}
 
 async function loadHealth() {
   try {
@@ -19,18 +72,8 @@ async function loadHealth() {
     statusEl.textContent = "无法连接到本地服务，请确认已经运行 python run.py。";
     return;
   }
-  statusEl.hidden = false;
-  if (!health.giphy_configured) {
-    statusEl.classList.add("warn");
-    statusEl.textContent =
-      "还没配置 GIPHY_API_KEY，暂时搜不了图。复制 .env.example 为 .env，到 https://developers.giphy.com/dashboard/ 免费申请后填进去，再重启服务。";
-  } else if (health.llm_configured) {
-    statusEl.classList.remove("warn");
-    statusEl.textContent = `关键词增强已开启（${health.llm_model}）。没有配置时会自动改用内置词典。`;
-  } else {
-    statusEl.classList.remove("warn");
-    statusEl.textContent = "未配置大模型 key，将用内置词典把心情转成搜索词。配上 DeepSeek 等兼容接口后，关键词会更准。";
-  }
+  renderStatus(health);
+  renderSourceOptions(health.sources || []);
 }
 
 function showError(msg) {
@@ -63,8 +106,11 @@ function renderMeta(data) {
   const tags = (data.queries || [])
     .map((q) => `<span class="qtag">${escapeHtml(q)}</span>`)
     .join("");
+  const warnings = (data.warnings || [])
+    .map((warning) => `<div class="warn-line">${escapeHtml(warning.message || "")}</div>`)
+    .join("");
   metaEl.hidden = false;
-  metaEl.innerHTML = `<div><strong>${sourceLabel}</strong> · 共 ${data.results.length} 张</div><div class="queries">${tags}</div>`;
+  metaEl.innerHTML = `<div><strong>${sourceLabel}</strong> · 共 ${data.results.length} 张</div><div class="queries">${tags}</div>${warnings}`;
 }
 
 function renderSkeletons() {
@@ -83,10 +129,19 @@ function renderResults(items) {
     const card = document.createElement("article");
     card.className = "card";
     const title = item.title || "梗图";
+    const sourceClass = String(item.source || "").replace(/[^a-z0-9_-]/gi, "");
+    const badge = item.source_label
+      ? `<span class="badge badge-${sourceClass}">${escapeHtml(item.source_label)}</span>`
+      : "";
+    const where = item.attribution ? `<p class="where">${escapeHtml(item.attribution)}</p>` : "";
     card.innerHTML = `
-      <img class="thumb" alt="${escapeHtml(title)}" src="${escapeHtml(item.preview_url || item.url)}" loading="lazy" />
+      <div class="media">
+        <img class="thumb" alt="${escapeHtml(title)}" src="${escapeHtml(item.preview_url || item.url)}" loading="lazy" />
+        ${badge}
+      </div>
       <div class="body">
         <p class="title">${escapeHtml(title)}</p>
+        ${where}
         <div class="actions">
           <button type="button" data-act="copy-img">复制图片</button>
           <button type="button" data-act="copy-url">复制链接</button>
@@ -101,9 +156,22 @@ function renderResults(items) {
   }
 }
 
+function fileExt(item) {
+  const path = String(item.url || "").split("?")[0].split("#")[0];
+  const match = path.match(/\.([a-zA-Z0-9]{2,5})$/);
+  const ext = match ? match[1].toLowerCase() : "gif";
+  return ["gif", "jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "gif";
+}
+
 function fileName(item) {
   const base = (item.title || "meme").replace(/[^\w\u4e00-\u9fff-]+/g, "_").replace(/^_+|_+$/g, "");
-  return `${base || "meme"}.gif`;
+  return `${base || "meme"}.${fileExt(item)}`;
+}
+
+function selectedSources() {
+  const boxes = [...sourceListEl.querySelectorAll('input[type="checkbox"]')];
+  if (!boxes.length) return null;
+  return boxes.filter((box) => box.checked).map((box) => box.value);
 }
 
 function proxyUrl(item, asDownload) {
@@ -150,28 +218,42 @@ function download(item) {
 }
 
 async function search(prompt) {
+  const sources = selectedSources();
+  if (sources && sources.length === 0) {
+    showError("请至少选择一个可用图源。");
+    emptyEl.hidden = true;
+    metaEl.hidden = true;
+    gridEl.innerHTML = "";
+    return;
+  }
   showError("");
   emptyEl.hidden = true;
   metaEl.hidden = true;
   renderSkeletons();
   submitBtn.disabled = true;
+  const body = { prompt };
+  if (sources) body.sources = sources;
   try {
     const res = await fetch("/api/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       gridEl.innerHTML = "";
-      showError(data.detail || "搜索失败，请稍后重试。");
+      const detail = Array.isArray(data.detail) ? data.detail.map((item) => item.msg || item).join(" ") : data.detail;
+      showError(detail || "搜索失败，请稍后重试。");
       return;
     }
     renderMeta(data);
     if (!data.results || data.results.length === 0) {
       gridEl.innerHTML = "";
       emptyEl.hidden = false;
-      emptyEl.textContent = "这轮没有找到合适的图。换个说法再试试？比如把心情说得更具体一点。";
+      const warn = (data.warnings || []).map((warning) => warning.message).filter(Boolean).join(" ");
+      emptyEl.textContent = warn
+        ? `没有找到图。${warn}`
+        : "这轮没有找到合适的图。换个说法再试试？比如把心情说得更具体一点。";
       return;
     }
     renderResults(data.results);

@@ -1,30 +1,21 @@
-"""Giphy 搜索与下载代理（只允许 Giphy CDN 域名）。"""
+"""Giphy 搜索。下载域名白名单在 app.download，这里重新导出以保持旧的导入路径。"""
 
 from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 
 from app.config import GIPHY_API_KEY, GIPHY_RATING, MAX_RESULTS, PER_QUERY_LIMIT
+from app.download import is_allowed_download_url
 
 SEARCH_URL = "https://api.giphy.com/v1/gifs/search"
 HAS_CJK = re.compile(r"[\u4e00-\u9fff]")
 
-# 下载代理白名单，防止被当成任意 URL 抓取器。
-ALLOWED_DOWNLOAD_HOSTS = frozenset(
-    {
-        "giphy.com",
-        "media.giphy.com",
-        "i.giphy.com",
-        "media0.giphy.com",
-        "media1.giphy.com",
-        "media2.giphy.com",
-        "media3.giphy.com",
-        "media4.giphy.com",
-    }
+GIPHY_NOT_CONFIGURED_MESSAGE = (
+    "还没有配置 GIPHY_API_KEY。请复制 .env.example 为 .env，"
+    "并到 https://developers.giphy.com/dashboard/ 申请免费 key。"
 )
 
 
@@ -34,17 +25,6 @@ class GiphyNotConfigured(RuntimeError):
 
 def has_giphy_key() -> bool:
     return bool(GIPHY_API_KEY)
-
-
-def is_allowed_download_url(url: str) -> bool:
-    try:
-        parsed = urlparse(url)
-    except ValueError:
-        return False
-    if parsed.scheme not in {"http", "https"}:
-        return False
-    host = (parsed.hostname or "").lower()
-    return host in ALLOWED_DOWNLOAD_HOSTS or host.endswith(".giphy.com")
 
 
 def parse_giphy_items(payload: dict[str, Any], query: str) -> list[dict[str, Any]]:
@@ -86,10 +66,7 @@ async def search_giphy(
     per_query: int = PER_QUERY_LIMIT,
 ) -> list[dict[str, Any]]:
     if not has_giphy_key():
-        raise GiphyNotConfigured(
-            "还没有配置 GIPHY_API_KEY。请复制 .env.example 为 .env，"
-            "并到 https://developers.giphy.com/dashboard/ 申请免费 key。"
-        )
+        raise GiphyNotConfigured(GIPHY_NOT_CONFIGURED_MESSAGE)
 
     seen: set[str] = set()
     results: list[dict[str, Any]] = []

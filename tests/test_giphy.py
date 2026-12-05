@@ -49,9 +49,17 @@ def test_download_url_allowlist():
     assert is_allowed_download_url("https://media.giphy.com/media/x/giphy.gif")
     assert is_allowed_download_url("https://media0.giphy.com/media/x/giphy.gif")
     assert is_allowed_download_url("https://i.giphy.com/x.gif")
+    assert is_allowed_download_url("https://i.redd.it/abc.jpg")
+    assert is_allowed_download_url("https://preview.redd.it/abc.jpg?width=320")
+    assert is_allowed_download_url("https://i.imgur.com/abc.gif")
+    assert is_allowed_download_url("https://i.4cdn.org/wsg/123.gif")
     assert not is_allowed_download_url("https://evil.example/steal")
     assert not is_allowed_download_url("file:///etc/passwd")
     assert not is_allowed_download_url("https://giphy.com.evil.com/x")
+    assert not is_allowed_download_url("https://i.redd.it.evil.com/a.jpg")
+    assert not is_allowed_download_url("https://www.reddit.com/r/memes/comments/abc")
+    assert not is_allowed_download_url("https://boards.4chan.org/wsg/thread/1")
+    assert not is_allowed_download_url("https://a.4cdn.org/wsg/catalog.json")
     assert not is_allowed_download_url("not a url")
 
 

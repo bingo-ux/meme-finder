@@ -1,4 +1,4 @@
-from app.keywords import completions_url, fallback_keywords, _parse_llm_json
+from app.keywords import completions_url, fallback_keywords, queries_for_source, _parse_llm_json
 
 
 def test_monday_work_maps_to_english_meme_terms():
@@ -47,6 +47,22 @@ def test_completions_url_normalizes_base():
     assert completions_url("https://api.deepseek.com") == "https://api.deepseek.com/v1/chat/completions"
     assert completions_url("https://api.openai.com/v1/") == "https://api.openai.com/v1/chat/completions"
     assert completions_url("https://api.openai.com/v1") == "https://api.openai.com/v1/chat/completions"
+
+
+def test_source_queries_adapt_the_same_keywords():
+    result = fallback_keywords("周一上班，生无可恋")
+    assert queries_for_source(result, "giphy") == result.queries[:5]
+
+    reddit = queries_for_source(result, "reddit")
+    assert reddit
+    assert "周一" not in reddit[0]
+    assert any("monday" in query.lower() or "work" in query.lower() for query in reddit)
+
+    chan = queries_for_source(result, "4chan")
+    assert chan
+    assert all("生无可恋" not in query for query in chan)
+    joined = " ".join(chan).lower()
+    assert "monday" in joined or "work" in joined or "dead" in joined
 
 
 def test_parse_llm_json_handles_fences_and_noise():

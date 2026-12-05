@@ -124,6 +124,45 @@ def has_llm_key() -> bool:
     return bool(LLM_API_KEY)
 
 
+def queries_for_source(result: KeywordResult, source_id: str) -> list[str]:
+    """按图源收一收搜索词。
+
+    Giphy 继续用原来的 queries。Reddit 把英文短语放前面，中文留作补充
+    （中文版块用得上）。4chan 的目录是本地子串匹配，短英文词比一整句中文更容易命中。
+    """
+    if source_id == "reddit":
+        return _reddit_queries(result)
+    if source_id == "4chan":
+        return _fourchan_queries(result)
+    return result.queries[:5]
+
+
+def _reddit_queries(result: KeywordResult) -> list[str]:
+    english = [query for query in result.queries if not _HAS_CJK.search(query)]
+    chinese = [query for query in result.queries if _HAS_CJK.search(query)]
+    seen = {query.lower() for query in english + chinese}
+    extra: list[str] = []
+    for term in result.keywords_en:
+        if term.lower() in seen:
+            continue
+        extra.append(term)
+        seen.add(term.lower())
+    return _dedupe_keep_order(english + extra + chinese)[:4]
+
+
+def _fourchan_queries(result: KeywordResult) -> list[str]:
+    out = [term.strip() for term in result.keywords_en if term and term.strip()]
+    if not out:
+        for query in result.queries:
+            # 整句中文在 4chan 目录里几乎对不上，留更短的查询。
+            if _HAS_CJK.search(query) and len(query) > 12:
+                continue
+            out.append(query)
+    if not out:
+        out = list(result.queries)
+    return _dedupe_keep_order(out)[:5]
+
+
 def completions_url(base: str) -> str:
     """兼容用户填写 https://api.deepseek.com 或 .../v1 两种写法。"""
     base = (base or "").rstrip("/")
@@ -219,13 +258,16 @@ async def extract_keywords(prompt: str, client: httpx.AsyncClient | None = None)
 
 async def _llm_keywords(prompt: str, client: httpx.AsyncClient | None = None) -> KeywordResult:
     system = (
-        "你把用户描述的心情或场景，转成适合在 Giphy 上搜索梗图 / GIF 的关键词。\n"
+        "你把用户描述的心情或场景，转成适合搜索梗图的关键词。"
+        "这些词会同时用于 Giphy、Reddit 和 4chan，所以要短、具体、像人们会打出来的梗。\n"
         "请只返回 JSON，不要 markdown，格式如下：\n"
         '{"keywords_zh": ["中文关键词"], "keywords_en": ["english meme terms"],'
         ' "queries": ["search phrase 1", "search phrase 2"]}\n'
         "要求：\n"
-        "- queries 给出 2 到 4 条短搜索词，英文为主（梗图检索英文效果更好），"
-        "必要时可含一条中文。\n"
+        "- queries 给出 2 到 4 条短搜索词，英文为主（英文在这几个图源里都更好搜），"
+        "必要时可含一条中文，给中文版块用。\n"
+        "- keywords_en 给 2 到 6 条更短的英文短语，适合在 Reddit 标题和 4chan 帖子里直接对上，"
+        "不要写成完整句子。\n"
         "- 要捕捉情绪和场景，不要逐字翻译。例如“周一上班生无可恋”"
         "可以是 monday blues、dead inside at work、don't want to work。\n"
         "- 可以加入常见 meme 意象（facepalm、crying cat、side-eye 等），但不要编造具体版权角色名。"
