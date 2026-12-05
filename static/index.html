@@ -15,8 +15,9 @@
         <span class="stamp" aria-hidden="true">MEME</span>
         <h1>梗图助手</h1>
       </div>
-      <p class="tagline">说出心情或场景，找到对味的那张图。</p>
+      <p class="tagline">说出心情或场景，从多个图源里找到对味的那张图。</p>
       <p id="status" class="status" hidden></p>
+      <ul id="status-notes" class="status-notes" hidden></ul>
     </header>
 
     <form id="search-form" class="search" autocomplete="off">
@@ -32,6 +33,10 @@
         ></textarea>
         <button type="submit" id="submit-btn">找梗图</button>
       </div>
+      <fieldset class="sources">
+        <legend>图源</legend>
+        <div id="source-list" class="source-list" aria-live="polite"></div>
+      </fieldset>
       <div class="examples" aria-label="试试这些">
         <button type="button" class="chip" data-prompt="周一上班，生无可恋">周一上班，生无可恋</button>
         <button type="button" class="chip" data-prompt="被夸奖后的心花怒放">被夸奖后心花怒放</button>
@@ -49,8 +54,8 @@
     <section id="grid" class="grid" aria-live="polite"></section>
 
     <footer class="foot">
-      <p>图片来自 <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a>，请遵守其使用条款。Powered by GIPHY.</p>
-      <p class="muted">本地运行的小工具，不会保存你的搜索记录。</p>
+      <p>图片来自所选图源（Giphy、Reddit、4chan）。请遵守各平台条款。Powered by GIPHY。</p>
+      <p class="muted">本地运行，不保存搜索记录。X 与微博暂未接入。</p>
     </footer>
   </div>
   <script src="/app.js"></script>
